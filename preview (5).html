@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Viper Food - ระบบเช็คสต็อก</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun&display=swap" rel="stylesheet">
+<style>
+*{font-family:'Sarabun',sans-serif;}
+.alert{color:#b91c1c;font-weight:bold;}
+</style>
+</head>
+
+<body class="bg-orange-50 p-4">
+
+<!-- หน้า Login -->
+<div id="loginDiv" class="p-4">
+  <h1 class="text-2xl font-bold text-orange-700 mb-4">กรุณากรอกชื่อ</h1>
+  <input type="text" id="checkerName" class="border p-2 w-full mb-4" placeholder="ชื่อผู้เช็คสต๊อก">
+  <button onclick="enterStock()" class="w-full bg-green-500 text-white p-3 rounded">เข้าสู่ระบบ</button>
+</div>
+
+<!-- หน้า Stock -->
+<div id="stockDiv" style="display:none;">
+  <h1 class="text-2xl font-bold text-orange-700 mb-4">🐍 Viper Food</h1>
+
+  <select id="category" class="border p-2 mb-4 w-full" onchange="renderItems()">
+    <option value="นับทุกวัน">นับทุกวัน</option>
+    <option value="นับวันจันทร์">นับวันจันทร์</option>
+    <option value="นับวันอังคาร">นับวันอังคาร</option>
+    <option value="นับวันพุธ">นับวันพุธ</option>
+    <option value="นับวันพฤหัส">นับวันพฤหัส</option>
+    <option value="นับวันศุกร์">นับวันศุกร์</option>
+    <option value="นับวันเสาร์">นับวันเสาร์</option>
+    <option value="นับวันอาทิตย์">นับวันอาทิตย์</option>
+  </select>
+
+  <table class="w-full bg-white rounded shadow">
+    <thead>
+      <tr class="bg-orange-200">
+        <th class="p-2">รายการ</th>
+        <th class="p-2">จำนวน</th>
+        <th class="p-2">หน่วย</th>
+        <th class="p-2">แจ้งเตือน</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <button onclick="save()" class="mt-4 w-full bg-green-500 text-white p-3 rounded">บันทึก</button>
+</div>
+
+<script>
+const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycby6F2kDeEd7N-7Mb71UkhTHA3UFwHKFUHM_XrGIrPGZFq3m5j2JSV6J7bXZLv8D9tCYpQ/exec";
+
+const data = {
+"นับทุกวัน":["ใบกะเพรา","เนื้อทำข้าวหน้าเนื้อ","บะหมี่เหลือง","หมูยอ","โหระพา","ผักชีใบเลื่อย","ไข่",
+"ขนมปังไข่กระทะ","ต้นหอม","ผักสลัด","น้ำถัง","ขนมปังแซนวิช","ขนมปังซาวโดว์",
+"แฮม","ชีส","เบค่อน","ไส้กรอก","มะเขือเทศ","อโวคาโด้","กุ้ง","เส้นสปาเก็ตตี้","วิปครีม","พาเมซานชีส"
+],
+"นับวันจันทร์":["น้ำมันเนื้อ","เนยจืด","เนยเค็ม","อกไก่แช่แข็ง","ไก่สับ","แตงกวา"],
+"นับวันอังคาร":["ถั่วงอก","พริก","กระเทียม","พริกแห้ง","หมูสับ","แครอท"],
+"นับวันพุธ":["มันเจียว","เนื้อเจียว","กระเทียมแผ่น","ตะเกียบ","หมูบดแช่แข็ง","น้ำมันพริก หอมเจียว","แตงกวา"],
+"นับวันพฤหัส":["เนื้อสับ","เนื้อตุ๋น","ข้าวสาร","เฟรนฟราย","เอบิโรล","นักเก็ต","โดนัทกุ้ง",
+"ซอสชีส","มายองเนส","ไข่กุ้ง","น้ำจิ้มบ๋วย","น้ำสลัดญี่ปุ่น"],
+"นับวันศุกร์":["หมูตุ๋น","ช้อน-ส้อม พลาสติก","กล่องข้าว","ถุงใส่กล่องข้าว","กระดาษรองกล่องข้าว",
+"ถ้วยข้าวต้ม","ถ้วยไข่ลวก","กล่องใส่สปาเก็ตตี้"],
+"นับวันเสาร์":["ซอสพริก","ซอสมะเขือเทศ","ซอยหอยนางรม","ซอสฝาเขียว","น้ำตาลทรายขาว","รสดีหมู",
+"พริกไทยป่น","ผงชูรส","เกลือ","น้ำมันพืช","ซอสมะเขือเทศซอง","ซอสพริกซอง",
+"น้ำปลาพริกถุงเล็ก","แผ่นเกี๊ยว","กุนเชียง","กล่องใส่แซนวิช ซาวโดว์",
+"แม็กกี้ซอง","แม็กกี้ขวดเล็ก","ฟ้าไทย สีเขียว"],
+"นับวันอาทิตย์":["ซอสกะเพรา","ผงข้าวผัด","ผงข้าวต้ม","มันเจียว","เนื้อเจียว","แครอท",
+"เส้นเล็ก","มาม่า","พริกเผา ฉั่วฮะเส็ง","พริกเผา แม่ประนอม",
+"คนอร์ ต้มยำ","เต้าหู้","มะนาว"]
+};
+
+const units = ["ชิ้น","แพ็ค","ขวด","ถุง","P"];
+const threshold = 5; // จำนวนขั้นต่ำแจ้งเตือน
+let checkerName = "";
+
+// เข้าหน้า stock หลังกรอกชื่อ
+function enterStock(){
+  const nameInput = document.getElementById("checkerName").value.trim();
+  if(!nameInput){
+    alert("กรุณากรอกชื่อก่อนเข้าสู่ระบบ");
+    return;
+  }
+  checkerName = nameInput;
+  document.getElementById("loginDiv").style.display = "none";
+  document.getElementById("stockDiv").style.display = "block";
+  renderItems();
+}
+
+// แสดงรายการสินค้า
+function renderItems(){
+  const cat = document.getElementById("category").value;
+  const tbody = document.getElementById("tbody");
+  tbody.innerHTML = "";
+
+  if(!data[cat] || data[cat].length === 0){
+    tbody.innerHTML = `<tr><td colspan="4" class="text-center p-2 text-gray-500">ไม่มีสินค้าในหมวดนี้</td></tr>`;
+    return;
+  }
+
+  data[cat].forEach(item => {
+    tbody.innerHTML += `
+      <tr>
+        <td class="p-2">${item}</td>
+        <td class="p-2"><input type="number" class="w-full border p-1"></td>
+        <td class="p-2">
+          <select class="border p-1">
+            ${units.map(u => `<option>${u}</option>`).join("")}
+          </select>
+        </td>
+        <td class="p-2 alert" id="alert-${item.replace(/\s/g,'')}"></td>
+      </tr>
+    `;
+  });
+}
+
+// บันทึกไป Google Sheet
+function save(){
+  const rows = document.querySelectorAll("#tbody tr");
+  let result=[];
+  let alerts=[];
+
+  rows.forEach(r=>{
+    const name=r.children[0].innerText;
+    const qty=parseFloat(r.children[1].children[0].value) || 0;
+    const unit=r.children[2].children[0].value;
+    const alertBox = r.children[3];
+
+    if(qty > 0) {
+      result.push({name,quantity: qty,unit});
+      if(qty <= threshold) {
+        alertBox.innerText = "⚠️ ใกล้หมด!";
+        alerts.push(name);
+      } else {
+        alertBox.innerText = "";
+      }
+    } else {
+      alertBox.innerText = "";
+    }
+  });
+
+  if(result.length===0){
+    alert("กรุณากรอกจำนวนสินค้าอย่างน้อย 1 รายการ");
+    return;
+  }
+
+  fetch(GOOGLE_SHEET_WEBAPP_URL,{
+    method:"POST",
+    body:JSON.stringify({category: document.getElementById("category").value, items: result, checker_name: checkerName})
+  }).then(()=>{
+    if(alerts.length>0){
+      alert("บันทึกเรียบร้อย!\n⚠️ สินค้าใกล้หมด: "+alerts.join(", "));
+    } else {
+      alert("บันทึกเรียบร้อย!");
+    }
+  });
+}
+
+</script>
+
+</body>
+</html>
