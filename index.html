@@ -3,37 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Viper Food - ระบบเช็คสต๊อก</title>
+<title>Viper Food - ระบบเช็คสต็อก</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun&display=swap" rel="stylesheet">
 <style>
-*{font-family:'Sarabun',sans-serif;}
-body{background-color:#FFFAF0;}
-.alert{color:#b91c1c;font-weight:bold;}
+* { font-family: 'Sarabun', sans-serif; }
+.alert { color: #b91c1c; font-weight: bold; }
 </style>
 </head>
-<body class="p-4">
+<body class="bg-orange-50 p-4">
 
-<div id="login-screen">
-  <h1 class="text-2xl font-bold text-orange-700 mb-4">🐍 Viper Food - เข้าสู่ระบบ</h1>
-  <label class="block mb-2 font-semibold">ชื่อผู้เช็คสต๊อก:</label>
-  <input type="text" id="checker-name" class="border p-2 mb-4 w-full" placeholder="กรอกชื่อของคุณ">
-  <button onclick="enterStock()" class="bg-green-500 text-white p-3 w-full rounded">เข้าสู่ระบบ</button>
+<h1 class="text-2xl font-bold text-orange-700 mb-4">🐍 Viper Food</h1>
+
+<!-- หน้าแรกกรอกชื่อ -->
+<div id="nameScreen">
+  <label class="block mb-2">ชื่อผู้เช็คสต็อก:</label>
+  <input type="text" id="checkerNameInput" class="border p-2 mb-4 w-full" placeholder="กรอกชื่อของคุณ">
+  <button class="w-full bg-blue-500 text-white p-3 rounded" onclick="enterSystem()">เริ่มเช็คสต็อก</button>
 </div>
 
-<div id="stock-screen" style="display:none;">
-  <h1 class="text-2xl font-bold text-orange-700 mb-4">🐍 Viper Food - เช็คสต๊อก</h1>
+<!-- หน้าเช็คสต๊อก -->
+<div id="stockScreen" class="hidden">
+  <p class="mb-4">ผู้เช็ค: <span id="checkerNameDisplay"></span></p>
 
-  <select id="category" class="border p-2 mb-4 w-full" onchange="renderItems()">
-    <option value="นับทุกวัน">นับทุกวัน</option>
-    <option value="นับวันจันทร์">นับวันจันทร์</option>
-    <option value="นับวันอังคาร">นับวันอังคาร</option>
-    <option value="นับวันพุธ">นับวันพุธ</option>
-    <option value="นับวันพฤหัส">นับวันพฤหัส</option>
-    <option value="นับวันศุกร์">นับวันศุกร์</option>
-    <option value="นับวันเสาร์">นับวันเสาร์</option>
-    <option value="นับวันอาทิตย์">นับวันอาทิตย์</option>
-  </select>
+  <select id="category" class="border p-2 mb-4 w-full" onchange="renderItems()"></select>
 
   <table class="w-full bg-white rounded shadow">
     <thead>
@@ -50,9 +43,9 @@ body{background-color:#FFFAF0;}
 </div>
 
 <script>
-let checkerName = "";
+const GOOGLE_SHEET_WEBAPP_URL = "YOUR_GOOGLE_SHEET_WEBAPP_URL_HERE";
 
-// รายการสินค้า พร้อมจำนวนขั้นต่ำแจ้งเตือน
+// ข้อมูลสินค้าครบ พร้อมวงเล็บและจำนวนขั้นต่ำแจ้งเตือน
 const data = {
   "นับทุกวัน":[
     {name:"ใบกะเพรา (ไม่พอใส่ 0)", threshold:0},
@@ -87,65 +80,156 @@ const data = {
     {name:"ไก่สับ (แพ็ค)", threshold:30},
     {name:"แตงกวา (ลูก)", threshold:3}
   ],
-  // สามารถเพิ่มหมวดอื่น ๆ ตามตัวอย่างที่คุณส่ง
+  "นับวันอังคาร":[
+    {name:"ถั่วงอก (ไม่พอใส่ 0)", threshold:0},
+    {name:"พริก (แพ็ค)", threshold:2},
+    {name:"กระเทียม (แพ็ค)", threshold:2},
+    {name:"พริกแห้ง (แพ็ค)", threshold:3},
+    {name:"หมูสับ (แพ็ค)", threshold:30},
+    {name:"แครอท (หัว)", threshold:2}
+  ],
+  "นับวันพุธ":[
+    {name:"มันเจียว (แพ็ค)", threshold:2},
+    {name:"เนื้อเจียว (แพ็ค)", threshold:2},
+    {name:"กระเทียมแผ่น (ห่อ)", threshold:1},
+    {name:"ตะเกียบ (แพ็ค)", threshold:1},
+    {name:"หมูบดแช่แข็ง (แพ็ค)", threshold:2},
+    {name:"น้ำมันพริก หอมเจียว (ไม่พอใส่ 0)", threshold:0},
+    {name:"แตงกวา (ลูก)", threshold:3}
+  ],
+  "นับวันพฤหัส":[
+    {name:"เนื้อสับ (แพ็ค)", threshold:30},
+    {name:"เนื้อตุ๋น (แพ็ค)", threshold:30},
+    {name:"ข้าวสาร (ถัง)", threshold:0.5},
+    {name:"เฟรนฟราย (ห่อ)", threshold:1},
+    {name:"เอบิโรล (ถาด)", threshold:1},
+    {name:"นักเก็ต (ถุง)", threshold:1},
+    {name:"โดนัทกุ้ง (แพ็ค)", threshold:2},
+    {name:"ซอสชีส (ไม่พอใส่ 0)", threshold:0},
+    {name:"มายองเนส (ไม่พอใส่ 0)", threshold:0},
+    {name:"ไข่กุ้ง (ไม่พอใส่ 0)", threshold:0},
+    {name:"น้ำจิ้มบ๋วย (ไม่พอใส่ 0)", threshold:0},
+    {name:"น้ำสลัดญี่ปุ่น (ไม่พอใส่ 0)", threshold:0}
+  ],
+  "นับวันศุกร์":[
+    {name:"หมูตุ๋น (แพ็ค)", threshold:30},
+    {name:"ช้อน-ส้อม พลาสติก (แพ็ค)", threshold:0},
+    {name:"กล่องข้าว (แพ็ค)", threshold:1},
+    {name:"ถุงใส่กล่องข้าว (แพ็ค)", threshold:2},
+    {name:"กระดาษรองกล่องข้าว (แพ็ค)", threshold:1},
+    {name:"ถ้วยข้าวต้ม (ใบ)", threshold:10},
+    {name:"ถ้วยไข่ลวก (ใบ)", threshold:10},
+    {name:"กล่องใส่สปาเก็ตตี้ (10 ใบ)", threshold:10}
+  ],
+  "นับวันเสาร์":[
+    {name:"ซอสพริก (ถุง)", threshold:1},
+    {name:"ซอสมะเขือเทศ (ถุง)", threshold:1},
+    {name:"ซอยหอยนางรม (ขวด)", threshold:1},
+    {name:"ซอสฝาเขียว (ขวด)", threshold:1},
+    {name:"น้ำตาลทรายขาว (ห่อ)", threshold:1},
+    {name:"รสดีหมู (ห่อ)", threshold:1},
+    {name:"พริกไทยป่น (ห่อ)", threshold:0.5},
+    {name:"ผงชูรส (ห่อ)", threshold:0.5},
+    {name:"เกลือ (ห่อ)", threshold:0.5},
+    {name:"น้ำมันพืช (ถัง)", threshold:3},
+    {name:"ซอสมะเขือเทศซอง (ถุง)", threshold:1},
+    {name:"ซอสพริกซอง (ถุง)", threshold:1},
+    {name:"น้ำปลาพริกถุงเล็ก (แพ็ค)", threshold:1},
+    {name:"แผ่นเกี๊ยว (ห่อ)", threshold:1},
+    {name:"กุนเชียง (แท่ง)", threshold:2},
+    {name:"กล่องใส่แซนวิช ซาวโดว์ (ใบ)", threshold:10},
+    {name:"แม็กกี้ซอง (ซอง)", threshold:10},
+    {name:"แม็กกี้ขวดเล็ก (ขวด)", threshold:0},
+    {name:"ฟ้าไทย สีเขียว (ห่อ)", threshold:0.5}
+  ],
+  "นับวันอาทิตย์":[
+    {name:"ซอสกะเพรา (ไม่พอใส่ 0)", threshold:0},
+    {name:"ผงข้าวผัด (ไม่พอใส่ 0)", threshold:0},
+    {name:"ผงข้าวต้ม (ไม่พอใส่ 0)", threshold:0},
+    {name:"มันเจียว (แพ็ค)", threshold:1},
+    {name:"เนื้อเจียว (แพ็ค)", threshold:1},
+    {name:"แครอท (หัว)", threshold:2},
+    {name:"เส้นเล็ก (ก้อน)", threshold:10},
+    {name:"มาม่า (ก้อน)", threshold:10},
+    {name:"พริกเผา ฉั่วฮะเส็ง (ห่อ)", threshold:1},
+    {name:"พริกเผา แม่ประนอม (กระปุก)", threshold:0.5},
+    {name:"คนอร์ ต้มยำ (ก้อน)", threshold:5},
+    {name:"เต้าหู้ (แท่ง)", threshold:9},
+    {name:"มะนาว (ลูก)", threshold:5}
+  ]
 };
 
-function enterStock(){
-  const nameInput = document.getElementById("checker-name").value.trim();
-  if(nameInput===""){
-    alert("กรุณากรอกชื่อก่อนเข้าสู่ระบบ");
-    return;
-  }
+let checkerName = "";
+
+// สร้างหมวดหมู่ใน select
+const categorySelect = document.getElementById("category");
+for (const cat in data) {
+  categorySelect.innerHTML += `<option value="${cat}">${cat}</option>`;
+}
+
+function enterSystem() {
+  const nameInput = document.getElementById("checkerNameInput").value.trim();
+  if(!nameInput) { alert("กรุณากรอกชื่อของคุณ"); return; }
   checkerName = nameInput;
-  document.getElementById("login-screen").style.display="none";
-  document.getElementById("stock-screen").style.display="block";
+  document.getElementById("checkerNameDisplay").innerText = checkerName;
+  document.getElementById("nameScreen").classList.add("hidden");
+  document.getElementById("stockScreen").classList.remove("hidden");
   renderItems();
 }
 
 function renderItems(){
-  const cat = document.getElementById("category").value;
+  const cat = categorySelect.value;
   const tbody = document.getElementById("tbody");
-  tbody.innerHTML="";
+  tbody.innerHTML = "";
   if(!data[cat] || data[cat].length===0){
-    tbody.innerHTML="<tr><td colspan='3' class='text-center p-2 text-gray-500'>ไม่มีสินค้าในหมวดนี้</td></tr>";
+    tbody.innerHTML = `<tr><td colspan="3" class="text-center p-2 text-gray-500">ไม่มีสินค้าในหมวดนี้</td></tr>`;
     return;
   }
   data[cat].forEach(item=>{
-    tbody.innerHTML += `<tr>
-      <td class="p-2">${item.name}</td>
-      <td class="p-2"><input type="number" class="w-full border p-1" min="0"></td>
-      <td class="p-2 alert" id="alert-${item.name.replace(/\s/g,'')}"></td>
-    </tr>`;
+    tbody.innerHTML += `
+      <tr>
+        <td class="p-2">${item.name}</td>
+        <td class="p-2"><input type="number" class="w-full border p-1"></td>
+        <td class="p-2 alert" id="alert-${item.name.replace(/\s/g,'')}"></td>
+      </tr>
+    `;
   });
 }
 
 function save(){
   const rows = document.querySelectorAll("#tbody tr");
-  let result = [];
-  let alerts = [];
-  const cat = document.getElementById("category").value;
-
-  rows.forEach((r,i)=>{
-    const itemData = data[cat][i];
-    const name = itemData.name;
-    const threshold = itemData.threshold;
+  let result=[];
+  let alerts=[];
+  rows.forEach(r=>{
+    const name = r.children[0].innerText;
     const qty = parseFloat(r.children[1].children[0].value) || 0;
+    const item = data[categorySelect.value].find(i=>i.name===name);
+    if(!item) return;
+    const threshold = item.threshold;
     const alertBox = r.children[2];
 
-    result.push({name, quantity: qty});
-
+    if(qty > 0) result.push({name, quantity: qty});
     if(qty <= threshold){
       alertBox.innerText = "⚠️ ใกล้หมด!";
       alerts.push(name);
-    } else {
-      alertBox.innerText = "";
-    }
+    } else { alertBox.innerText = ""; }
   });
 
-  alert("บันทึกเรียบร้อย!\nChecker: "+checkerName + (alerts.length>0? "\n⚠️ สินค้าใกล้หมด: "+alerts.join(", "): ""));
-  console.log({checker: checkerName, items: result});
+  if(result.length===0){ alert("กรุณากรอกจำนวนสินค้าอย่างน้อย 1 รายการ"); return; }
+
+  fetch(GOOGLE_SHEET_WEBAPP_URL,{
+    method:"POST",
+    body: JSON.stringify({
+      checker_name: checkerName,
+      category: categorySelect.value,
+      items: result,
+      date: new Date()
+    })
+  }).then(()=>{
+    if(alerts.length>0) alert("บันทึกเรียบร้อย!\n⚠️ สินค้าใกล้หมด: "+alerts.join(", "));
+    else alert("บันทึกเรียบร้อย!");
+  });
 }
 </script>
-
 </body>
 </html>
