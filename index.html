@@ -116,23 +116,55 @@ function renderItems(){
   });
 }
 
-function save(){
+function save() {
   const rows = document.querySelectorAll("#tbody tr");
-  let result=[], alerts=[];
-  rows.forEach(r=>{
+  let incomplete = false; // ตรวจสอบช่องว่าง
+  let result = [];
+  let alerts = [];
+
+  rows.forEach(r => {
     const name = r.children[0].innerText;
-    const qty = parseFloat(r.children[1].children[0].value) || 0;
-    const alertBox = r.children[2];
-    result.push({name, quantity: qty});
-    // แจ้งเตือน
-    const key = name.replace(/\s*\(.+\)$/,""); // เอาวงเล็บออกก่อนเช็ค
-    if(qty <= (thresholdMap[key]||0)){
+    const qtyInput = r.children[1].children[0];
+    const qty = parseFloat(qtyInput.value) || 0;
+    const alertBox = r.children[2]; // ช่องแจ้งเตือน
+
+    // เช็คว่าไม่ได้กรอก
+    if (qtyInput.value === "" || isNaN(qty)) {
+      incomplete = true;
+    }
+
+    result.push({ name, quantity: qty });
+
+    // ตรวจสอบใกล้หมดตาม threshold เดิม
+    if (qty <= thresholds[name]) {
       alertBox.innerText = "⚠️ ใกล้หมด!";
       alerts.push(name);
     } else {
       alertBox.innerText = "";
     }
   });
+
+  if (incomplete) {
+    alert("กรุณากรอกจำนวนสินค้าทุกรายการก่อนบันทึก!");
+    return; // หยุดไม่ส่งข้อมูล
+  }
+
+  // ถ้ากรอกครบแล้วส่งข้อมูล
+  fetch(GOOGLE_SHEET_WEBAPP_URL, {
+    method: "POST",
+    body: JSON.stringify({
+      category: document.getElementById("category").value,
+      checker_name: checkerName,
+      items: result
+    })
+  }).then(() => {
+    if (alerts.length > 0) {
+      alert("บันทึกเรียบร้อย!\n⚠️ สินค้าใกล้หมด: " + alerts.join(", "));
+    } else {
+      alert("บันทึกเรียบร้อย!");
+    }
+  });
+}
 
   if(result.length===0){
     alert("กรุณากรอกจำนวนสินค้าอย่างน้อย 1 รายการ");
